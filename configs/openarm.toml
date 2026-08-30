@@ -1,0 +1,140 @@
+# Chhaya, driven from your own shoulders and elbows. This is the default.
+#
+#   scripts/rviz.sh
+#
+# Body tracking, not hand tracking: your shoulder elevation becomes the robot's
+# shoulder angle and your elbow bend becomes its elbow, copied straight across.
+# No inverse kinematics is involved on this path.
+#
+# HOW TO STAND: face the camera square on, and raise your arms OUT TO THE SIDES
+# rather than forwards. A single camera cannot measure motion along its own
+# axis - a 45 degree forward reach reads as an arm at rest - so the plane you
+# work in has to be the plane the camera can see. See vision_teleop.pose.
+
+tracker = "pose"
+backend = "ros2"
+
+# Which joints follow you. Switch one off and it parks at zero instead of
+# moving - the way to bring the arm up one axis at a time.
+#   joint1 = shoulder forward/back, joint2 = elbow, joint3 = shoulder sideways
+joint1_enabled = true
+joint2_enabled = true
+joint3_enabled = true
+
+# Depth from your own measurements instead of MediaPipe's estimate. Take a
+# tape to yourself once, stand at the stated distance, and every angle is
+# then trigonometry. MediaPipe is still used for WHICH WAY a limb leans - only
+# how far comes from the numbers below. Uncomment depth_model to try it.
+depth_model = "lengths"
+# MEASURED, not taped. These are the distances between MediaPipe's LANDMARKS,
+# which are not where a tape naturally goes: the camera reads this operator's
+# forearm as 0.29 m against a 0.25 m tape, and hip-to-shoulder as 0.65 m
+# against 0.35 m. Feeding it the tape numbers made every limb look shorter
+# than configured, and the solver has only one way to explain a short limb -
+# lean - so it invented 50 to 70 degrees of it and the arms swung between
+# their limits. Only the ratio of length to scale matters, so the set below is
+# anchored on the upper-arm tape and the rest follows from one T-pose.
+#
+# Re-measure with:  python3 tools/measure_body.py --config configs/openarm.toml
+# Measured 2026-08-30 with a calibrated lens, hips in frame, arms symmetric
+# end to end to 0.46%. Previous session's values: forearm_m = 0.293,
+# shoulder_width_m = 0.419, torso_m = 0.649.
+#
+# torso_m does NOT come from that T-pose measurement, and this is the lesson of
+# the session. measure_body reads the trunk span off the image, so a hip
+# landmark placed slightly low makes the trunk measure long - and the hips were
+# marginal even in the good run, below the confidence threshold on 11% of
+# frames. It reported 0.771. Driving the arms live, the runtime found 46% of
+# limbs reconstructing LONGER than they can possibly be, at 1.19x, and asked
+# for 0.646; the previous session had independently settled on 0.649. Two
+# routes agreeing against one is the answer GEOMETRICALLY - and the operator
+# still preferred 0.771 after driving both. That is not a contradiction, it is
+# the trade this method makes. Too large a scale makes limbs measure longer
+# than they can be, the depth solve clamps flat, and clamping acts as a
+# deadzone: wrong depth, but damped. At the true scale the length constraint is
+# live everywhere, and "cos t = p*s/L is flat at t = 0" starts biting - a 1%
+# landmark wobble is 5 degrees of invented lean near rest. Correct and twitchy
+# lost to wrong and smooth. Kept at 0.771 until the twitch is fixed properly
+# (more filtering, or the hybrid in "next on this path" above); 0.646 is the
+# number to return to when it is.
+upper_arm_m = 0.350
+forearm_m = 0.339
+# torso_m is the RULER - it sets the scale for everything, because a vertical
+# segment keeps its length when you turn and the shoulders do not. Turning 30
+# degrees shrinks the shoulder span 13%, which is what pinned the left arm on
+# its limit for 89% of a session when the shoulders held this job.
+torso_m = 0.771
+# Now only a cross-check: if this reconstructs badly wrong, you are standing
+# turned away from the camera.
+shoulder_width_m = 0.440
+# UNUSED now that the lens is measured: with a calibration the trunk solves how
+# far away you are, every frame, instead of this being promised up front. Kept
+# only so the profile still works without --calibration.
+standoff_m = 1.80
+
+# The lens, measured by tools/calibrate_camera.py rather than inferred from the
+# body. 20 views, 4 dropped as unfittable, 0.93 px reprojection error.
+calibration_path = "/home/harsh/.cache/vision-teleop/camera.json"
+
+# Each shoulder names TWO joints, "forward/back+sideways", joined by "+".
+# joint1 swings the arm in front of and behind the body; joint2 swings it out
+# to the side. Measured on the robot: joint1 at +40 sends the right hand
+# forward and the left hand backward (hence the "-" on the left), while joint2
+# at +40 sends BOTH hands to the robot's right, so its sign comes from which
+# way the operator's own arm points rather than from a per-arm flag.
+#
+# The left shoulder turns about the opposite axis to the right one (URDF axis
+# 0 1 0 against 0 -1 0, limits -200..80 against -80..200), so its joint 1 is
+# marked with a leading "-". Without it the same command raises one arm and
+# lowers the other.
+arm = [
+    "Left:-openarm_left_joint1+openarm_left_joint2,openarm_left_joint4,openarm_left_finger_joint1,openarm_left_finger_joint2",
+    "Right:openarm_right_joint1+openarm_right_joint2,openarm_right_joint4,openarm_right_finger_joint1,openarm_right_finger_joint2",
+]
+
+# Your elevation (0 at rest, pi overhead) and flexion (0 straight) are already
+# in the robot's own sense and range, so nothing is inverted or offset here.
+joint1_offset = 0.0
+joint2_offset = 0.0
+
+# No gripper on this path yet. PoseMapper always reports fully open, so the
+# jaws sit at gripper_max for the whole session.
+gripper_min = 0.0
+gripper_max = -0.7854
+
+# Body tracking is noisier than hand tracking, so the ceiling matters more.
+max_joint_speed = 2.0
+
+# Two attempts at driving the geometrically correct torso_m = 0.646 were both
+# worse to operate than this value, and were backed out. See "what was tried
+# and rejected" in STATUS.md.
+
+# How long a body may go unmeasurable before the arm is parked at rest.
+# Measured on this camera and operator: one elbow and wrist drop from 0.98
+# confidence to 0.06 on 9% of frames, and the hips on 11%, in bursts well under
+# a second. At the 0.7 s default each burst parked the arm and made it re-earn
+# engagement - a freeze, a snap to hanging, then a pause. Holding the last pose
+# through them is both smoother and safer than commanding a move nobody asked
+# for. Raise this further only on a simulated robot; on hardware, parking is
+# what stops an arm being left mid-reach with nobody watching it.
+hand_loss_timeout = 2.0
+
+# OpenArm's OWN travel, in degrees, straight out of the URDF. On the pose path
+# these are the only thing standing between the operator and the robot: there
+# is no IK and no workspace, so an elbow bent further than the robot can bend
+# would otherwise go straight through. A human elbow reaches about 150 degrees;
+# joint4 stops at 140.
+joint1_limits = [-80.0, 200.0]
+joint2_limits = [0.0, 140.0]
+
+# Sideways travel of the shoulder, in degrees. OpenArm's joint2 runs -10..190;
+# a human shoulder abducts to about 90 before the shoulder blade takes over, so
+# this is the narrower of the two.
+joint3_limits = [-90.0, 90.0]
+
+fixed_motor = [
+    "openarm_left_joint3=0", "openarm_left_joint5=0",
+    "openarm_left_joint6=0", "openarm_left_joint7=0",
+    "openarm_right_joint3=0", "openarm_right_joint5=0",
+    "openarm_right_joint6=0", "openarm_right_joint7=0",
+]

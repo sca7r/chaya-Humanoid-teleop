@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+*.task
+sessions/
+*.mp4
+.DS_Store
+
+# Vendored upstream checkouts, pasted in rather than depended on. Large, and
+# retrievable from their own sources.
+openarm-main/
+openarm_description-main/
+openarm_ros2-main/
+openarm_teleop-main/
+apple-lidar-stream-main/
+# Colcon workspace built from openarm_description-main by scripts/openarm_rviz.sh
+.ros_ws/

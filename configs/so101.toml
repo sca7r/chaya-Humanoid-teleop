@@ -1,0 +1,23 @@
+# A saved session profile. Keys are the long CLI flags with dashes as
+# underscores; any flag passed on the command line still overrides them.
+#
+#   python3 -m vision_teleop --config configs/so101.toml
+#   python3 -m vision_teleop --config configs/so101.toml --deadband 0.004
+
+backend = "lerobot"
+port = "/dev/ttyACM0"          # COM5 on Windows
+robot_id = "my_follower"
+
+# Arm geometry. Change these and re-check with:
+#   python3 tools/dry_run.py --link1 ... --link2 ...
+link1 = 0.12
+link2 = 0.12
+workspace = [0.12, 0.22, -0.05, 0.09]
+
+# Line the model's zero up with the follower's zero (see README).
+joint1_offset = -90.0
+joint2_offset = 0.0
+
+# Deliberately timid until this profile has been run against real hardware.
+max_joint_speed = 2.0
+max_relative_target = 8.0
