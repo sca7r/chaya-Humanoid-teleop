@@ -23,6 +23,11 @@ hand the way you lift a mouse.
 Both paths end at the same place, an `ArmCommand`, which a backend turns into
 motor writes, ROS joint states, or lines printed on a terminal.
 
+![Chhaya reaching forward in RViz, both arms raised, driven live from a webcam](assets/chaya_boxing_pose.png)
+
+*Chhaya in RViz with both arms up, driven live from a webcam. No hardware in the
+loop: the pose is whatever the operator was doing when the frame was captured.*
+
 
 
 ## The stack
@@ -75,6 +80,12 @@ teleop process, and cleans all three up when you quit:
 ```sh
 ./scripts/rviz.sh
 ```
+
+| Front | Isometric |
+|---|---|
+| ![OpenArm v2.0 seen head-on in RViz, both arms hanging at rest](assets/chaya_front_view.png) | ![The same robot from a three-quarter angle](assets/chaya_iso_view.png) |
+
+The robot at rest, before anyone steps in front of the camera.
 
 Both arms of an OpenArm v2.0 follow your shoulders and elbows. Three axes are
 live per arm: the shoulder swinging forward and back, the shoulder swinging out
