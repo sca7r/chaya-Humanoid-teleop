@@ -14,7 +14,7 @@ body through a webcam. One command:
 PROFILE=configs/openarm_hands.toml ./scripts/rviz.sh     # hand tracking
 ```
 
-238 tests pass with no camera, no model download and no robot attached.
+
 
 ## The two ways it can be driven
 
@@ -29,15 +29,14 @@ of the upper arm, is pinned at zero - see "what is not done" below.
 
 ## Things that were hard-won, and must not be quietly undone
 
-Every one of these was a real bug, found by trying it rather than by reading
-the code. They are all pinned by tests; if a test named below starts failing,
+Every one of these was a real bug, found by trying it. They are all pinned by tests; if a test named below starts failing,
 this is what it is protecting.
 
 **The two arms are mirror images.** OpenArm's left `joint1` has URDF axis
 `0 1 0` and travel -200..80; the right has `0 -1 0` and -80..200. The same
 commanded angle swings one arm forwards and the other backwards. The `-`
 prefix in the profile's `--arm` binding is what corrects it. Measured through
-TF, not assumed. `test_a_mirrored_arm_gets_the_opposite_joint_sign`.
+TF. `test_a_mirrored_arm_gets_the_opposite_joint_sign`.
 
 **The sideways joint is NOT mirrored.** `joint2` at +40 degrees sends *both*
 hands to the robot's right, so its sign comes from which way the operator's
@@ -81,37 +80,7 @@ the sign of the depth to be right, and an over-estimated length or a flipped
 sign becomes tens of degrees. Frame-to-frame jitter at p95: 40.6 degrees,
 against 7.3 for the built-in depth. Built and deleted.
 
-**Two attempts at the geometrically correct scale.** The runtime's own check
-says `torso_m = 0.646`, and it is right: at that value the shoulders
-reconstruct to within 0% of an independently measured width and limbs stop
-exceeding their own length (46% clamped falls to 14%). It was also worse to
-drive, twice, and is not what ships.
 
-At 0.771 limbs reconstruct longer than possible, the depth solve clamps flat,
-and that clamping acts as a deadzone - wrong depth, but steady. At 0.646 the
-length constraint is live everywhere, and `cos t = p*s/L` being flat at t = 0
-turns a 1% landmark wobble into about 5 degrees of invented lean near rest.
-Correct and twitchy lost to wrong and smooth, which for a thing a person
-operates is a defensible trade.
-
-*Heavier filtering* (`euro_min_cutoff` 0.4, `euro_beta` 0.06,
-`max_joint_speed` 1.5) was the first fix tried, on the reasoning that a One
-Euro filter smooths hardest exactly where this error lives. Driving it was
-worse. The noise was never in a frequency band a filter could isolate - it was
-the constraint being asked a question it cannot answer, and filtering a wrong
-answer only makes it arrive late.
-
-*A lean-dependent hybrid* was the second: MediaPipe's depth below 20 degrees of
-lean, the measured length above 35, cross-faded between, since the two fail in
-opposite places. Blended on the depth along the ray, so the reconstruction
-stayed on the observed pixel whatever the weighting. Built, tested (four tests,
-all passing) and removed - driving it was not better either. If it comes back,
-the shape of it is in this file's history.
-
-What none of this touched: the lens is still measured, `torso_m` is still only
-a trunk, and distance is still solved per frame. The residual problem is the
-constraint's sensitivity near the image plane, which is a property of the
-method rather than of any number in the profile.
 
 ## Depth without a phone: measured limb lengths
 
@@ -161,7 +130,7 @@ Next on this path, if the twitch proves unusable: use the length constraint
 only beyond about 25 degrees of lean and MediaPipe's depth below it, since the
 two fail in opposite places.
 
-## Measuring the lens instead of guessing it
+## Measuring the lens
 
 `tools/calibrate_camera.py` solves the pinhole model from a chessboard, and
 `--calibration <file>` hands the result to the depth reconstruction. Written
@@ -224,22 +193,4 @@ rather than silently rescaling. Calibrate at the resolution you teleoperate at.
   bursts, while the other arm never goes below 0.82. That asymmetry is the
   scene - dark sleeves against a dark curtain on one side - not the code.
 
-## Removed on purpose
 
-The iPhone LiDAR path (`--source record3d`) was written, tested against a
-synthetic depth camera, and deleted before it ever saw a phone. It was the
-right call to stop carrying it: a second camera source, a deprojection stage
-and a whole module of code, none of it exercised by anything real. The design
-notes are in this file's history if it comes back.
-
-## Getting back to a known-good state
-
-```sh
-git log --oneline          # this checkpoint is the first commit
-git status                 # what has changed since
-git stash                  # park changes without losing them
-git checkout -- .          # throw changes away and return here
-```
-
-The vendored `*-main/` directories and `.venv/` are deliberately not tracked.
-`.ros_ws/` is rebuilt automatically by `scripts/rviz.sh` on first run.

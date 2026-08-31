@@ -15,8 +15,8 @@ from dataclasses import dataclass, replace
 from .backends import make_backend
 from .backends.base import ArmBackend, BackendError
 from .config import ROBOT_NAME, ArmBinding, Config
-from .lengths import Intrinsics, LengthDepth
 from .hand import extract_landmarks
+from .lengths import Intrinsics, LengthDepth
 from .mapping import HandMapper, PoseMapper
 from .pose import extract_image_landmarks, extract_pose, opposite_side
 from .session import TeleopSession, TeleopState

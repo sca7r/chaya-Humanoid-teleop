@@ -152,9 +152,9 @@ def test_a_body_too_small_to_measure_is_refused():
 
 @pytest.mark.parametrize("switch,index", [("joint1_enabled", 0), ("joint2_enabled", 1)])
 def test_a_joint_switched_off_is_parked_at_zero(switch, index):
+    from tests.synthetic import synthetic_body as body
     from vision_teleop.config import Config
     from vision_teleop.mapping import PoseMapper
-    from tests.synthetic import synthetic_body as body
 
     config = Config(mirror=False, **{switch: False})
     mapper = PoseMapper(config, side="Left")

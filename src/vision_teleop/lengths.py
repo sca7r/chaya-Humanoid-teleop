@@ -17,10 +17,9 @@ import json
 import logging
 import math
 import statistics
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-from dataclasses import dataclass
 
 from .geometry import dot
 from .pose import LEFT_HIP, LEFT_SHOULDER, RIGHT_HIP, RIGHT_SHOULDER

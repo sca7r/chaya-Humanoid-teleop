@@ -107,7 +107,7 @@ class FakeResult:
             self.handedness = [[FakeCategory(handedness)]]
 
     @classmethod
-    def with_hands(cls, hands: list[tuple[list[Point3], str]]) -> "FakeResult":
+    def with_hands(cls, hands: list[tuple[list[Point3], str]]) -> FakeResult:
         """A result carrying several hands, the way num_hands=2 reports them."""
         result = cls(None)
         result.hand_landmarks = [[FakeLandmark(*p) for p in points] for points, _ in hands]
@@ -238,7 +238,7 @@ def synthetic_body(
     return points
 
 
-def mirror_body(points: list["FakePoseLandmark"]) -> list["FakePoseLandmark"]:
+def mirror_body(points: list[FakePoseLandmark]) -> list[FakePoseLandmark]:
     """What MediaPipe reports when the frame was flipped before detection.
 
     Two things happen at once, and only handling one of them is the classic

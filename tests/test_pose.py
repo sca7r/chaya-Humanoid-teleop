@@ -68,7 +68,7 @@ def test_body_frame_is_orthonormal():
         assert math.sqrt(sum(c * c for c in axis)) == pytest.approx(1.0)
     for a, b in ((frame.up, frame.forward), (frame.up, frame.left),
                  (frame.forward, frame.left)):
-        assert sum(p * q for p, q in zip(a, b)) == pytest.approx(0.0, abs=1e-9)
+        assert sum(p * q for p, q in zip(a, b, strict=True)) == pytest.approx(0.0, abs=1e-9)
 
 
 def test_the_chest_faces_the_camera():
@@ -268,9 +268,9 @@ def test_a_mirrored_preview_does_not_reverse_sideways_motion():
     the lateral axis pointing the wrong way, so sideways motion inverts while
     forward and back stay correct.
     """
+    from tests.synthetic import mirror_body
     from vision_teleop.config import Config
     from vision_teleop.mapping import PoseMapper
-    from tests.synthetic import mirror_body
 
     body = synthetic_body(elevation_deg=70.0, swing_deg=0.0, side="Right")
 
@@ -288,9 +288,9 @@ def test_a_mirrored_preview_does_not_reverse_sideways_motion():
 
 
 def test_a_mirrored_forward_reach_still_reads_as_forward():
+    from tests.synthetic import mirror_body
     from vision_teleop.config import Config
     from vision_teleop.mapping import PoseMapper
-    from tests.synthetic import mirror_body
 
     body = synthetic_body(elevation_deg=60.0, swing_deg=90.0, side="Right")
     plain = PoseMapper(Config(mirror=False), side="Right")

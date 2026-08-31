@@ -2,7 +2,7 @@
 
 Chhaya is a bimanual robot that copies what your arms do, watched by a single
 webcam. The name is Hindi for shadow, which is the job: it stands behind you
-and follows, a step late and never leading.
+and follows.
 
 No gloves, no markers, no leader arm, no depth camera. One ordinary webcam and
 a laptop. `vision-teleop` is the Python package that drives it.
@@ -23,28 +23,10 @@ hand the way you lift a mouse.
 Both paths end at the same place, an `ArmCommand`, which a backend turns into
 motor writes, ROS joint states, or lines printed on a terminal.
 
-## What state this is in
 
-| Part | State |
-|---|---|
-| Hand tracking, smoothing, pinch and fist detection | Working |
-| Two-link analytic IK with workspace and joint clamping | Working |
-| Body tracking, three axes per arm | Working, driven live against RViz |
-| Engagement handshake, tracking-loss watchdog, rate limiting | Working |
-| Mock backend, CSV recording, dry-run harness | Working |
-| ROS 2 backend publishing `/joint_states` | Working, drives OpenArm v2.0 in RViz |
-| LeRobot follower backend (SO-101, SO-100, Koch) | Written and unit tested against the LeRobot interface, never run on hardware |
-| Per-joint switches, tracked skeleton overlay | Working |
-| Depth from measured limb lengths (`--depth lengths`) | Working, driven live, see the caveats below |
-| Camera calibration from a chessboard | Working, measured against a real webcam |
-
-252 tests pass with no camera attached, no model downloaded and no robot on the
-bench.
 
 ## The stack
 
-Nothing here is exotic, and that is deliberate. Every dependency is one that
-either does something genuinely hard or was already going to be installed.
 
 | Piece | What it does here | Why this one |
 |---|---|---|
@@ -56,11 +38,7 @@ either does something genuinely hard or was already going to be installed.
 | **tomllib** (standard library) | Session profiles. | In the standard library since 3.11, which is why that is the minimum version. |
 | **pytest** | 252 tests, none of which need hardware. | |
 
-The whole control path, everything between "here are some landmarks" and "the
-backend has been written to", depends on none of these. `geometry.py` has no
-third-party imports at all. MediaPipe and OpenCV are imported inside the
-functions that need them, so the maths stays testable on a machine with neither
-installed.
+
 
 ## Getting it running
 
@@ -75,14 +53,7 @@ source .venv/bin/activate
 pip install -e .
 ```
 
-The MediaPipe models, about 6 MB each, download on first run and cache in
-`~/.cache/vision-teleop/`. Point `VISION_TELEOP_CACHE` somewhere else if you
-would rather they lived elsewhere.
 
-One practical note: an editable install records an absolute path, so if you
-rename or move the checkout, `pip install -e .` again. `scripts/rviz.sh` puts
-`src` on `PYTHONPATH` itself so it survives that, but `python3 -m vision_teleop`
-run directly will not.
 
 Try it with nothing attached:
 
@@ -178,8 +149,7 @@ make calibrate
 
 Walk back until your hips are in frame, hold a T-pose, and it prints numbers to
 paste into your profile. There is a live preview with a thirty second countdown
-before it starts measuring, because you have to launch it and then get across
-the room, and the earlier version measured people mid-walk.
+before it starts measuring.
 
 Three things it watches, all of which were failures first:
 
@@ -192,44 +162,14 @@ arms, so any gap is you standing turned. Note that this is measured shoulder to
 wrist, not per segment: MediaPipe slides the elbow along the arm by a few
 percent, so an upper arm reading short comes with a forearm reading long on the
 same side, and both would trip a per-segment check on a body that was perfectly
-square. Measured on one operator: 8.9 and 8.2 percent per segment against 0.46
-percent on the totals.
+square.
 
 **The numbers it prints are landmark distances, not tape measurements.**
 MediaPipe does not put its landmarks where a tape naturally goes. The camera
 reads one operator's forearm as 0.293 m where the tape says 0.25, and hip to
-shoulder as 0.649 m where the tape says 0.35. Feed it tape numbers and every
-limb looks shorter than configured, and a solver with a short limb has exactly
-one way to explain it, which is lean, so it invents 50 to 70 degrees that is not
-there.
+shoulder as 0.649 m where the tape says 0.35.
 
-### 3. Let the running session correct the trunk
 
-There is one number the T-pose gets wrong, and it is worth knowing why.
-`measure_body.py` reads the trunk span straight off the image, so a hip landmark
-placed slightly low makes the trunk measure long, and the hips are exactly the
-landmarks that fail. It reported 0.771 m on the operator this was built against.
-
-Driving the arms, the runtime found 46 percent of limbs reconstructing 1.19
-times longer than they can possibly be and asked for 0.646. A previous session
-had independently settled on 0.649. So take `torso_m` from what the running
-session tells you, not from the T-pose:
-
-```
-46% of limbs measured longer than configured, so their depth reads flat. At the
-95th percentile they measure 1.19 times their length, which is the scale being
-that much too large: set torso_m = 0.646 (from 0.771).
-```
-
-Everything else the T-pose measures is sound. Shoulder width reconstructs to
-within 0 percent of what it printed, because only the trunk depends on a hip.
-
-When the numbers agree, the session says so instead of staying quiet:
-
-```
-Scale checked over 60 frames: shoulders reconstruct within 0% of the 0.44 m
-configured, 14% of limbs clamped. torso_m = 0.646 is consistent.
-```
 
 ## Where the third dimension comes from
 
@@ -242,16 +182,14 @@ two of them today.
 
 MediaPipe reports a depth per landmark, guessed from a single image. It is
 noisy but unbiased enough to be useful, and it was measured to be the steadiest
-of the three methods tried: 1.37 degrees of median frame-to-frame jitter on the
-elbow, 7.3 at the 95th percentile.
+of the three methods tried.
 
 That is not obvious, and it was worth checking rather than assuming. A
 photograph of somebody with provably straight arms makes the depth channel look
 useless, reporting up to 26 degrees of elbow bend that is not there. But a limb
 cannot change length, so how constant a limb measures is a test of depth that
 needs no ground truth, and adding depth makes limbs measure more constant, not
-less. Right forearm: 9.9 percent variation in 3D against 8.5 percent in the
-image plane. Left forearm: 9.9 percent against 16.3 percent.
+less.
 
 ### Limb lengths and trigonometry
 
@@ -285,9 +223,7 @@ the hips turn with it, scaled by their own width read off the image.
 **Reaching toward the camera and away from it look identical**, so the
 quadratic has two roots and nothing in the image separates them. MediaPipe's
 depth picks the root. It is unreliable as a distance and reliable as a
-direction, which is exactly the half of it this needs. Tested with that channel
-three times too large and 60 percent too small, the recovered angles do not
-move.
+direction, which is exactly the half of it this needs. 
 
 **Which unknown the trunk solves depends on whether the lens is measured.** This
 is the part that a camera calibration changes, and it has to be got the right
@@ -322,7 +258,7 @@ MediaPipe's estimate is weakest. Arms hanging down or held straight out
 sideways is where it twitches and MediaPipe is fine. A scale that is 5 percent
 wrong reads as 18 degrees of lean everywhere.
 
-This has a consequence worth stating plainly, because it decides what ships.
+This has a consequence worth stating.
 The geometrically correct `torso_m` for the operator this was built against is
 0.646, and at that value the shoulders reconstruct to within 0 percent of an
 independently measured width. It is also worse to drive. At 0.771 the limbs
@@ -330,8 +266,7 @@ reconstruct longer than possible, the depth solve clamps flat, and that clamping
 acts as a deadzone: the depth is wrong, but the arms are steady. At the correct
 scale the length constraint is live everywhere and every landmark wobble becomes
 invented lean near rest. Correct and twitchy lost to wrong and smooth, twice,
-and `configs/openarm.toml` ships 0.771. Both attempts to fix it properly are
-written up in `STATUS.md`.
+and `configs/openarm.toml` ships 0.771.
 
 ## Configuration
 
@@ -339,8 +274,7 @@ Every setting is a command line flag, and any flag can live in a TOML profile
 instead. Keys are the long flag name with dashes as underscores, so `--link1`
 is `link1` and `--no-mirror` is `no_mirror = true`. Profiles load as argparse
 defaults, which means an explicit flag on the command line still wins over the
-file. An unknown key is an error rather than a silently ignored line, because a
-typo in a joint limit is not something to discover on the robot.
+file.
 
 ```sh
 python3 -m vision_teleop --config configs/so101.toml --deadband 0.004
@@ -432,8 +366,7 @@ has been run, and that anything surprising gets measured rather than argued
 about.
 
 **Drive it, then read the numbers.** Almost every hard-won fix in this project
-came from running the thing and looking at recorded joint angles, not from
-reading the code. The mirrored preview inverting sideways motion, the arm
+came from running the thing and looking at recorded joint angles. The mirrored preview inverting sideways motion, the arm
 flinging round as it passed vertical, the far arm pinned against its limit for
 89 percent of a session: none of those are visible in a diff. They are all
 pinned by tests now, and the test names say what they protect.
@@ -448,32 +381,6 @@ session works out what `torso_m` should be. A body cannot have two
 different-length arms, so left against right says whether the operator was
 standing square. Each of those replaced an argument with a measurement.
 
-**Test the right invariant.** The first version of the squareness check compared
-each arm segment separately and failed a body that was perfectly square, because
-MediaPipe slides the elbow along the arm. Shoulder to wrist was the constraint
-that actually holds. Picking the wrong invariant is worse than picking none, as
-it fails confidently.
-
-**Refuse rather than report.** Several tools used to print a confident answer
-from data that could not support one, which is how you get told your shoulders
-are 13 cm across. They now stop instead: `measure_body.py` refuses a run with a
-limb missing or an impossible shoulder ratio, `body_frame` returns nothing when
-the hips are guesswork, and the calibration flags a solve whose views were all
-at one angle.
-
-**Never lose the operator's work.** An early version of the calibration tool
-threw away 37 captured views on one press of Escape. It has no discard key at
-all now; every exit path solves what it has. Similarly the T-pose tool measured
-people while they were still walking back from the keyboard, so it grew a live
-preview and a countdown long enough to actually get into position. If a tool
-makes somebody stand in front of a camera, wasting that take is the expensive
-failure.
-
-**Keep the hardware out of the tests.** MediaPipe and OpenCV are imported inside
-the functions that need them, and bodies and hands are built arithmetically in
-`tests/synthetic.py`. So a test can place an arm at a known angle and demand the
-measurement recovers it, and the whole suite runs in about a second with nothing
-plugged in.
 
 **Write down what was rejected, and why.** `STATUS.md` carries the things that
 were built and deleted: an iPhone LiDAR source, a depth reconstruction that
@@ -481,27 +388,7 @@ trusted MediaPipe for magnitude, a lean-dependent hybrid, heavier filtering. The
 notes are worth more than the code was, because the next person to have the same
 idea gets the measurement instead of the enthusiasm.
 
-## Safety
 
-The arm is engaged only after several consecutive frames of solid tracking, so
-a single-frame false positive cannot move it. Losing tracking holds the last
-pose for a configured timeout, then parks the arm at a home pose once and stops,
-because repeating a park command every frame would fight anyone physically
-repositioning the arm. A fist clutches out. Joint limits are clamped and joint
-speed is capped on every path, including the body path, where there is no IK and
-no workspace and those clamps are the only thing between your range of motion
-and the robot's.
-
-The default timeout is 0.7 seconds. `configs/openarm.toml` raises it to 2.0,
-because on that camera one elbow and wrist drop from 0.98 confidence to 0.06 in
-bursts on 9 percent of frames, and the hips on 11 percent, and parking on each
-of those made the arm freeze, snap to hanging, and then pause while it re-earned
-engagement. Holding through a sub-second dropout is smoother and safer than
-commanding a move nobody asked for. Lower it again on real hardware, where
-parking is what stops an arm being left mid-reach with nobody watching it.
-
-Start with `--backend mock`, move to `--backend ros2` and watch it in RViz, and
-only then attach hardware.
 
 ## Layout
 
@@ -574,10 +461,6 @@ than by reading the code, and their names say what they protect:
 
 ## Known limitations
 
-- `joint3`, the upper arm's axial rotation, is pinned at zero. Doing it
-  properly means the SEW swivel angle, rotating the elbow about the line from
-  shoulder to wrist, which would make the elbow position match rather than just
-  the hand direction.
 - No gripper on the body path. The jaws are parked open. The hand path has a
   working pinch-driven gripper.
 - The LeRobot backend has never driven a physical arm.

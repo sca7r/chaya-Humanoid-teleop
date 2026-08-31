@@ -40,10 +40,10 @@ from .filters import (
 )
 from .geometry import clamp, exponential_smooth, remap
 from .hand import HandState, build_hand_state
-
-Point3 = tuple[float, float, float]
 from .kinematics import JointAngles, TwoLinkArm
 from .pose import ArmPose, arm_pose
+
+Point3 = tuple[float, float, float]
 
 
 @dataclass(slots=True)
