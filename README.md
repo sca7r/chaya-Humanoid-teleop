@@ -393,7 +393,7 @@ different-length arms, so left against right says whether the operator was
 standing square. Each of those replaced an argument with a measurement.
 
 
-**Write down what was rejected, and why.** `STATUS.md` carries the things that
+**Write down what was rejected, and why.** Several things
 were built and deleted: an iPhone LiDAR source, a depth reconstruction that
 trusted MediaPipe for magnitude, a lean-dependent hybrid, heavier filtering. The
 notes are worth more than the code was, because the next person to have the same
@@ -501,8 +501,6 @@ than by reading the code, and their names say what they protect:
   for the 33-point topology.
 - [OpenArm](https://github.com/enactic/openarm) for the robot this is developed
   against.
-- `STATUS.md` for where the project actually stands, including what was tried
-  and thrown away.
 
 ## License
 
